@@ -1,6 +1,7 @@
-# Construye la imagen de Odoo 19 CE y la publica en GHCR en cada push a
-# despliegue_prod (etiquetas 19.0 y 19.0-<sha>) o a mano desde Actions con una
-# etiqueta propia. La rama 19.0 es espejo de odoo/odoo: no llevar nada propio ahí;
+# Construye la imagen de Odoo 19 CE y la publica en GHCR de la organización
+# (ghcr.io/consultores-odoo-colombia/odoo19-ce) en cada push a despliegue_prod
+# (etiquetas 19.0 y 19.0-<sha>), al empujar un tag siteco-odoo-v* (además esa
+# etiqueta) o a mano desde Actions con una etiqueta propia. La rama 19.0 es espejo de odoo/odoo: no llevar nada propio ahí;
 # para traer Odoo nuevo, fusionar 19.0 en despliegue_prod.
 #
 # OJO: compila solo lo que está en git. Los módulos OPL-1 que no se suben
@@ -11,6 +12,7 @@ name: Docker image
 on:
   push:
     branches: ['despliegue_prod']
+    tags: ['siteco-odoo-v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -18,7 +20,7 @@ on:
         required: false
 
 env:
-  IMAGE: ghcr.io/juanca2918/odoo19-ce
+  IMAGE: ghcr.io/consultores-odoo-colombia/odoo19-ce
 
 concurrency:
   group: docker-image-${{ github.ref }}
@@ -29,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -39,6 +42,7 @@ jobs:
         run: |
           tags="$IMAGE:19.0,$IMAGE:19.0-${GITHUB_SHA::7}"
           [ -n "$INPUT_TAG" ] && tags="$tags,$IMAGE:$INPUT_TAG"
+          [ "$GITHUB_REF_TYPE" = tag ] && tags="$tags,$IMAGE:$GITHUB_REF_NAME"
           echo "tags=$tags" >> "$GITHUB_OUTPUT"
 
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
@@ -55,13 +59,13 @@ jobs:
       - name: Comprobar que Odoo importa
         run: docker run --rm --entrypoint python3 "$IMAGE:19.0" -c 'from odoo import release; print("odoo", release.version)'
 
-      # El paquete vive en la cuenta personal juanca2918, por eso GITHUB_TOKEN no basta:
-      # hace falta un PAT con write:packages en los secretos GHCR_USERNAME / GHCR_TOKEN.
+      # Paquete de la organización, ligado a este repo por el label
+      # org.opencontainers.image.source del Dockerfile: basta GITHUB_TOKEN.
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
-          username: ${{ secrets.GHCR_USERNAME }}
-          password: ${{ secrets.GHCR_TOKEN }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Push
         env:
