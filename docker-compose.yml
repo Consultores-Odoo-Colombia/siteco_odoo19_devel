@@ -1,8 +1,8 @@
 # =============================================================================
-# Odoo 19 CE — Imperio Real — despliegue en COOLIFY (recurso Docker Compose)
+# Odoo 19 CE — despliegue en COOLIFY (recurso Docker Compose)
 # =============================================================================
-# Antes de desplegar, en el servidor de Coolify (token clásico solo read:packages):
-#   echo <TOKEN> | docker login ghcr.io -u juanca2918 --password-stdin
+# Imagen pública de la organización: ghcr.io/consultores-odoo-colombia/odoo19-ce
+# (no hace falta docker login).
 #
 # Coolify genera solo los SERVICE_USER_* / SERVICE_PASSWORD_*. Crear a mano en
 # "Environment Variables":
@@ -23,7 +23,7 @@
 
 services:
   odoo:
-    image: ghcr.io/juanca2918/odoo19-ce:${ODOO_IMAGE_TAG:-siteco-odoo-v1.0}
+    image: ghcr.io/consultores-odoo-colombia/odoo19-ce:${ODOO_IMAGE_TAG:-siteco-odoo-v1.2}
     restart: unless-stopped
     depends_on:
       db:
@@ -39,6 +39,8 @@ services:
       - ODOO_LIST_DB=${ODOO_LIST_DB:-False}
     volumes:
       - odoo-data:/var/lib/odoo
+      # Módulos propios del distribuidor (los sube siteco-soluciones).
+      - odoo-distribuidor:/mnt/distribuidor-addons
     healthcheck:
       test: ['CMD', 'curl', '-fs', 'http://127.0.0.1:8069/web/health']
       interval: 30s
@@ -100,4 +102,5 @@ networks:
 
 volumes:
   odoo-data:
+  odoo-distribuidor:
   db-data:
